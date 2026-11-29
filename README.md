@@ -174,13 +174,37 @@ Com um token **Admin** autorizado no Swagger, execute os passos abaixo em ordem.
 }
 ```
 
-**5. Abrir OS** — `POST /api/ordens-servico`
+**5. Abrir a OS com os itens solicitados** — `POST /api/ordens-servico`
+
+Com o token **Admin**, envie os IDs obtidos nos passos 1 a 4. Neste exemplo, o cliente solicita uma troca de óleo e um filtro de óleo.
 
 ```json
 {
   "clienteId": "<GUID_CLIENTE>",
-  "veiculoId": "<GUID_VEICULO>"
+  "veiculoId": "<GUID_VEICULO>",
+  "servicos": [
+    {
+      "servicoId": "<GUID_SERVICO>",
+      "quantidade": 1
+    }
+  ],
+  "pecas": [
+    {
+      "pecaId": "<GUID_PECA>"
+    }
+  ]
 }
+```
+
+A resposta esperada é `201 Created`. Copie o `id` retornado e use-o como `{osId}` nos próximos passos.
+
+```json
+{
+  "id": "<GUID_OS>"
+}
+```
+
+A OS é criada com status `Recebida` e com os itens informados. Os preços vêm do catálogo. A peça continua disponível até a aprovação do orçamento.
 ```
 
 **6. Iniciar diagnóstico** — `POST /api/ordens-servico/{osId}/diagnostico/iniciar`, sem corpo.
@@ -193,22 +217,9 @@ Com um token **Admin** autorizado no Swagger, execute os passos abaixo em ordem.
 }
 ```
 
-**8. Adicionar serviço** — `POST /api/ordens-servico/{osId}/servicos`
+**8. Adicionar outro serviço durante o diagnóstico (opcional)** — `POST /api/ordens-servico/{osId}/servicos`. Use esta rota se o diagnóstico identificar um serviço adicional. Neste cenário, a troca de óleo já foi incluída no passo 5. Pule esta chamada.
 
-```json
-{
-  "servicoId": "<GUID_SERVICO>",
-  "quantidade": 1
-}
-```
-
-**9. Adicionar peça** — `POST /api/ordens-servico/{osId}/pecas`
-
-```json
-{
-  "pecaId": "<GUID_PECA>"
-}
-```
+**9. Adicionar outra peça durante o diagnóstico (opcional)** — `POST /api/ordens-servico/{osId}/pecas`. Use esta rota se o diagnóstico indicar a necessidade de outra unidade de peça. Neste cenário, o filtro de óleo já foi incluído no passo 5. Siga para o passo 10.
 
 **10. Gerar orçamento** — `POST /api/ordens-servico/{osId}/orcamento`.
 

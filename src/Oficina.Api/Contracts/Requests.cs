@@ -79,6 +79,12 @@ public sealed class CriarOrdemServicoRequest
 {
     public Guid ClienteId { get; init; }
     public Guid VeiculoId { get; init; }
+
+    [Required]
+    public List<AdicionarServicoRequest> Servicos { get; init; } = [];
+
+    [Required]
+    public List<AdicionarPecaRequest> Pecas { get; init; } = [];
 }
 
 public sealed class RegistrarDiagnosticoRequest

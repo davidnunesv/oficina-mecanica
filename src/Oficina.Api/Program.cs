@@ -26,6 +26,7 @@ builder.Services.AddScoped<PecaInsumoApplicationService>();
 builder.Services.AddScoped<OrdemServicoApplicationService>();
 
 // Use Cases
+builder.Services.AddScoped<AbrirOrdemServicoUseCase>();
 builder.Services.AddScoped<AprovarOrcamentoUseCase>();
 builder.Services.AddScoped<FinalizarOrdemServicoUseCase>();
 

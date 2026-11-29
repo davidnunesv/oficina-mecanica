@@ -219,7 +219,7 @@ public class FluxoOficinaIntegrationTests(SqlServerTestDatabase database)
                     "Outro cliente", outroCliente.Documento.Valor);
 
                 await Assert.ThrowsAsync<InvalidOperationException>(
-                    () => app.Ordens.CreateAsync(outroClienteId, cenario.VeiculoId));
+                    () => app.Abrir.ExecuteAsync(outroClienteId, cenario.VeiculoId, [], []));
             }
 
             await using (var context = database.CreateContext())
@@ -320,7 +320,7 @@ public class FluxoOficinaIntegrationTests(SqlServerTestDatabase database)
             "Filtro de óleo",
             35m);
 
-        var osId = await app.Ordens.CreateAsync(clienteId, veiculoId);
+        var osId = await app.Abrir.ExecuteAsync(clienteId, veiculoId, [], []);
 
         return new Cenario(clienteId, veiculoId, servicoId, pecaId, osId);
     }
@@ -351,15 +351,15 @@ public class FluxoOficinaIntegrationTests(SqlServerTestDatabase database)
             new ServicoApplicationService(servicoRepository),
             new PecaInsumoApplicationService(pecaRepository),
             new OrdemServicoApplicationService(
-                osRepository,
-                clienteRepository,
-                veiculoRepository,
-                servicoRepository,
-                pecaRepository),
-            new AprovarOrcamentoUseCase(osRepository, pecaRepository, transactionManager),
-            new FinalizarOrdemServicoUseCase(osRepository, pecaRepository, transactionManager));
+                osRepository, servicoRepository, pecaRepository),
+            new AbrirOrdemServicoUseCase(
+                osRepository, clienteRepository, veiculoRepository,
+                servicoRepository, pecaRepository),
+            new AprovarOrcamentoUseCase(
+                osRepository, pecaRepository, transactionManager),
+            new FinalizarOrdemServicoUseCase(
+                osRepository, pecaRepository, transactionManager));
     }
-
     private sealed record Cenario(
         Guid ClienteId,
         Guid VeiculoId,
@@ -368,13 +368,14 @@ public class FluxoOficinaIntegrationTests(SqlServerTestDatabase database)
         Guid OsId);
 
     private sealed record Aplicacao(
-        ClienteApplicationService Clientes,
-        VeiculoApplicationService Veiculos,
-        ServicoApplicationService Servicos,
-        PecaInsumoApplicationService Pecas,
-        OrdemServicoApplicationService Ordens,
-        AprovarOrcamentoUseCase Aprovar,
-        FinalizarOrdemServicoUseCase Finalizar);
+    ClienteApplicationService Clientes,
+    VeiculoApplicationService Veiculos,
+    ServicoApplicationService Servicos,
+    PecaInsumoApplicationService Pecas,
+    OrdemServicoApplicationService Ordens,
+    AbrirOrdemServicoUseCase Abrir,
+    AprovarOrcamentoUseCase Aprovar,
+    FinalizarOrdemServicoUseCase Finalizar);
 
 
 

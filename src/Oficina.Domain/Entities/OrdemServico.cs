@@ -34,6 +34,35 @@ public class OrdemServico
         Status = StatusOS.Recebida;
     }
 
+    private void IncluirServico(Guid servicoId, int quantidade, decimal precoAplicado)
+    {
+        var item = new ItemServico(servicoId, quantidade, precoAplicado);
+        _itensServico.Add(item);
+    }
+
+    private void IncluirPeca(Guid pecaInsumoId, decimal precoAplicado)
+    {
+        if (_itensPeca.Any(item => item.PecaInsumoId == pecaInsumoId))
+            throw new InvalidOperationException("Essa unidade de peça já foi adicionada à OS.");
+
+        var item = new ItemPecaOS(pecaInsumoId, precoAplicado);
+        _itensPeca.Add(item);
+    }
+
+    public static OrdemServico Abrir( Guid clienteId, Guid veiculoId, IEnumerable<(Servico Servico, int Quantidade)> servicos, IEnumerable<PecaInsumo> pecas)
+    {
+        var os = new OrdemServico(clienteId, veiculoId);
+
+        foreach (var (servico, quantidade) in servicos)
+            os.IncluirServico(servico.Id, quantidade, servico.Preco);
+
+        foreach (var peca in pecas)
+            os.IncluirPeca(peca.Id, peca.Preco);
+
+        return os;
+    }
+
+
     public void CreateDiagnostic()
     {
         if (Status != StatusOS.Recebida)
@@ -46,11 +75,9 @@ public class OrdemServico
     public void AdicionarServico(Guid servicoId, int quantidade, decimal precoAplicado)
     {
         if (Status != StatusOS.EmDiagnostico)
-            throw new InvalidOperationException("Serviços só podem ser adicionados durante o diagnóstico.");
+           throw new InvalidOperationException("Serviços só podem ser adicionados durante o diagnóstico.");
 
-        var item = new ItemServico(servicoId, quantidade, precoAplicado);
-
-        _itensServico.Add(item);
+        IncluirServico(servicoId, quantidade, precoAplicado);
     }
 
 
@@ -59,12 +86,8 @@ public class OrdemServico
         if (Status != StatusOS.EmDiagnostico)
             throw new InvalidOperationException("Peças só podem ser adicionadas durante o diagnóstico.");
 
-        if (_itensPeca.Any(item => item.PecaInsumoId == pecaInsumoId))
-            throw new InvalidOperationException("Essa unidade de peça já foi adicionada à OS.");
+        IncluirPeca(pecaInsumoId, precoAplicado);
 
-        var item = new ItemPecaOS(pecaInsumoId, precoAplicado);
-
-        _itensPeca.Add(item);
     }
 
     public void GerarOrcamento()

@@ -4,6 +4,7 @@ using Oficina.Application.Services;
 using Oficina.Domain.Entities;
 using Oficina.Domain.Enums;
 using Oficina.Domain.ValueObjects;
+using Oficina.Application.UseCases.OrdensServico;
 
 namespace Oficina.UnitTests.Services;
 
@@ -12,9 +13,9 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task DeveAbrirOsParaVeiculoDoCliente()
     {
-        var (service, repositorio, cliente, veiculo) = CriarContexto();
+        var (service, repositorio, cliente, veiculo) = CriarContextoAbertura();
 
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await service.ExecuteAsync(cliente.Id, veiculo.Id, [], []);
 
         var os = Assert.Single(repositorio.OrdensServico);
 
@@ -27,9 +28,9 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task NaoDeveAbrirOsComClienteInexistente()
     {
-        var (service, repositorio, cliente, veiculo) = CriarContexto(incluirCliente: false);
+        var (service, repositorio, cliente, veiculo) = CriarContextoAbertura(incluirCliente: false);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.CreateAsync(cliente.Id, veiculo.Id));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ExecuteAsync(cliente.Id, veiculo.Id, [], []));
 
         Assert.Empty(repositorio.OrdensServico);
     }
@@ -37,9 +38,9 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task NaoDeveAbrirOsComVeiculoInexistente()
     {
-        var (service, repositorio, cliente, veiculo) = CriarContexto(incluirVeiculo: false);
+        var (service, repositorio, cliente, veiculo) = CriarContextoAbertura(incluirVeiculo: false);
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.CreateAsync(cliente.Id, veiculo.Id));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.ExecuteAsync(cliente.Id, veiculo.Id, [], []));
 
         Assert.Empty(repositorio.OrdensServico);
     }
@@ -47,9 +48,9 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task NaoDeveAbrirOsComVeiculoDeOutroCliente()
     {
-        var (service, repositorio, cliente, veiculo) = CriarContexto(veiculoDeOutroCliente: true);
+        var (service, repositorio, cliente, veiculo) = CriarContextoAbertura(veiculoDeOutroCliente: true);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(cliente.Id, veiculo.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteAsync(cliente.Id, veiculo.Id, [], []));
 
         Assert.Empty(repositorio.OrdensServico);
     }
@@ -57,10 +58,10 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task NaoDeveAbrirOsComIdentificadoresVazios()
     {
-        var (service, repositorio, cliente, veiculo) = CriarContexto();
+        var (service, repositorio, cliente, veiculo) = CriarContextoAbertura();
 
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.Empty, veiculo.Id));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(cliente.Id, Guid.Empty));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ExecuteAsync(Guid.Empty, veiculo.Id, [], []));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.ExecuteAsync(cliente.Id, Guid.Empty, [], []));
 
         Assert.Empty(repositorio.OrdensServico);
     }
@@ -68,8 +69,8 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task DeveConsultarOsPorId()
     {
-        var (service, _, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var (service, repositorio, cliente, veiculo) = CriarContexto();
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         var resultado = await service.GetByIdAsync(osId);
 
@@ -102,10 +103,10 @@ public class OrdemServicoApplicationServiceTests
     [Fact]
     public async Task DeveListarOrdensServico()
     {
-        var (service, _, cliente, veiculo) = CriarContexto();
+        var (service, repositorio, cliente, veiculo) = CriarContexto();
 
-        var primeiraId = await service.CreateAsync(cliente.Id, veiculo.Id);
-        var segundaId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var primeiraId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
+        var segundaId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         var resultado = await service.ListAsync();
 
@@ -129,7 +130,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task DeveIniciarDiagnostico()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         var iniciado = await service.StartDiagnosisAsync(osId);
 
@@ -153,7 +154,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveIniciarDiagnosticoDuasVezes()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await service.StartDiagnosisAsync(osId);
 
@@ -167,7 +168,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task DeveRegistrarDiagnostico()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await service.StartDiagnosisAsync(osId);
 
@@ -186,7 +187,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveRegistrarDiagnosticoAntesDeIniciar()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.AddDiagnosisAsync(osId, "Desgaste nas pastilhas."));
@@ -201,7 +202,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveRegistrarDiagnosticoSemDescricao(string? descricao)
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await service.StartDiagnosisAsync(osId);
 
@@ -215,7 +216,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveRegistrarDiagnosticoDuasVezes()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await service.StartDiagnosisAsync(osId);
         await service.AddDiagnosisAsync(osId, "Primeiro diagnóstico.");
@@ -226,6 +227,75 @@ public class OrdemServicoApplicationServiceTests
         var os = Assert.Single(repositorio.OrdensServico);
 
         Assert.Equal("Primeiro diagnóstico.", os.Diagnostico!.Descricao);
+    }
+
+    [Fact]
+    public async Task DeveAbrirComPrecosDoCatalogoSemReservarAPeca()
+    {
+        var servico = new Servico("Revisão", "Revisão dos freios", 120m);
+        var peca = new PecaInsumo("Filtro", 40m);
+
+        var (abrir, ordens, cliente, veiculo) =
+            CriarContextoAbertura(servico: servico, peca: peca);
+
+        var id = await abrir.ExecuteAsync(
+            cliente.Id,
+            veiculo.Id,
+            [new ServicoSolicitado(servico.Id, 2)],
+            [peca.Id]);
+
+        var os = Assert.Single(ordens.OrdensServico);
+
+        Assert.Equal(id, os.Id);
+        Assert.Equal(StatusOS.Recebida, os.Status);
+        Assert.Null(os.Orcamento);
+        Assert.Equal(240m, Assert.Single(os.ItensServico).CalcularSubtotal());
+        Assert.Equal(40m, Assert.Single(os.ItensPeca).PrecoAplicado);
+        Assert.Equal(StatusPecaInsumo.Disponivel, peca.Status);
+    }
+
+    [Fact]
+    public async Task NaoDeveGravarOsQuandoUltimaPecaNaoExiste()
+    {
+        var peca = new PecaInsumo("Filtro", 40m);
+        var (abrir, ordens, cliente, veiculo) =
+            CriarContextoAbertura(peca: peca);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            abrir.ExecuteAsync(
+                cliente.Id, veiculo.Id, [], [peca.Id, Guid.NewGuid()]));
+
+        Assert.Empty(ordens.OrdensServico);
+    }
+
+    [Fact]
+    public async Task NaoDeveGravarOsComPecaIndisponivel()
+    {
+        var peca = new PecaInsumo("Filtro", 40m);
+        peca.Reservar(Guid.NewGuid());
+
+        var (abrir, ordens, cliente, veiculo) =
+            CriarContextoAbertura(peca: peca);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            abrir.ExecuteAsync(cliente.Id, veiculo.Id, [], [peca.Id]));
+
+        Assert.Empty(ordens.OrdensServico);
+    }
+
+    [Fact]
+    public async Task NaoDeveGravarOsComServicoInexistente()
+    {
+        var (abrir, ordens, cliente, veiculo) = CriarContextoAbertura();
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            abrir.ExecuteAsync(
+                cliente.Id,
+                veiculo.Id,
+                [new ServicoSolicitado(Guid.NewGuid(), 1)],
+                []));
+
+        Assert.Empty(ordens.OrdensServico);
     }
 
     [Fact]
@@ -247,6 +317,38 @@ public class OrdemServicoApplicationServiceTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.AddDiagnosisAsync(Guid.Empty, "Descrição"));
     }
 
+    [Fact]
+    public void AbrirComItensMantemOsRecebidaEPreservaItensNoDiagnostico()
+    {
+        var servico = new Servico("Revisão", "Revisão dos freios", 120m);
+        var peca = new PecaInsumo("Filtro", 40m);
+
+        var os = OrdemServico.Abrir(
+            Guid.NewGuid(), Guid.NewGuid(), [(servico, 2)], [peca]);
+
+        Assert.Equal(StatusOS.Recebida, os.Status);
+        Assert.Null(os.Orcamento);
+        Assert.Equal(servico.Id, Assert.Single(os.ItensServico).ServicoId);
+        Assert.Equal(peca.Id, Assert.Single(os.ItensPeca).PecaInsumoId);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            os.AdicionarServico(servico.Id, 1, 120m));
+
+        os.CreateDiagnostic();
+        os.AdicionarServico(Guid.NewGuid(), 1, 20m);
+        os.GerarOrcamento();
+
+        Assert.Equal(300m, os.Orcamento!.ValorTotal);
+    }
+
+    [Fact]
+    public void NaoDeveAbrirComAMesmaUnidadeDePecaDuasVezes()
+    {
+        var peca = new PecaInsumo("Filtro", 40m);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            OrdemServico.Abrir(Guid.NewGuid(), Guid.NewGuid(), [], [peca, peca]));
+    }
 
     [Fact]
     public async Task DeveAdicionarServicoComPrecoDoCatalogo()
@@ -290,7 +392,7 @@ public class OrdemServicoApplicationServiceTests
         catalogo.Servicos.Add(servico);
 
         var (app, repositorio, cliente, veiculo) = CriarContexto(servicos: catalogo);
-        var osId = await app.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => app.AddServiceAsync(osId, servico.Id, 1));
 
@@ -536,7 +638,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveRejeitarOsSemOrcamento()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.RejeitarOrcamentoAsync(osId, cliente.Id));
 
@@ -586,7 +688,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task NaoDeveEntregarVeiculoAntesDeFinalizarOs()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.Entregar(osId));
 
@@ -721,7 +823,7 @@ public class OrdemServicoApplicationServiceTests
     public async Task DeveConsultarDetalhesDeOsSemDiagnosticoEOrcamento()
     {
         var (service, repositorio, cliente, veiculo) = CriarContexto();
-        var osId = await service.CreateAsync(cliente.Id, veiculo.Id);
+        var osId = await CriarOsRecebidaAsync(repositorio, cliente, veiculo);
 
         var detalhe = await service.GetDetailsByIdAsync(osId);
 
@@ -886,27 +988,72 @@ public class OrdemServicoApplicationServiceTests
         Assert.Equal(0, repositorio.UpdateCount);
     }
 
+    private static async Task<Guid> CriarOsRecebidaAsync(
+    FakeOrdemServicoRepository repositorio,
+    Cliente cliente,
+    Veiculo veiculo)
+    {
+        var os = new OrdemServico(cliente.Id, veiculo.Id);
+        await repositorio.CreateAsync(os);
+        return os.Id;
+    }
 
-    private static (OrdemServicoApplicationService Service, FakeOrdemServicoRepository Repositorio, Cliente Cliente, Veiculo Veiculo) CriarContexto(
-    bool incluirCliente = true,
-    bool incluirVeiculo = true,
-    bool veiculoDeOutroCliente = false,
-    FakeServicoRepository? servicos = null,
-    FakePecaInsumoRepository? pecas = null)
+    private static (
+    OrdemServicoApplicationService Service,
+    FakeOrdemServicoRepository Repositorio,
+    Cliente Cliente,
+    Veiculo Veiculo) CriarContexto(
+        FakeServicoRepository? servicos = null,
+        FakePecaInsumoRepository? pecas = null)
+    {
+        var cliente = new Cliente("João Silva", new Documento("52998224725"));
+        var veiculo = new Veiculo(
+            cliente.Id, new Placa("ABC1234"), "Ford", "Ka", 2019);
+
+        var ordens = new FakeOrdemServicoRepository();
+
+        var service = new OrdemServicoApplicationService(
+            ordens,
+            servicos ?? new FakeServicoRepository(),
+            pecas ?? new FakePecaInsumoRepository());
+
+        return (service, ordens, cliente, veiculo);
+    }
+
+    private static (
+        AbrirOrdemServicoUseCase Abrir,
+        FakeOrdemServicoRepository Repositorio,
+        Cliente Cliente,
+        Veiculo Veiculo) CriarContextoAbertura(
+            bool incluirCliente = true,
+            bool incluirVeiculo = true,
+            bool veiculoDeOutroCliente = false,
+            Servico? servico = null,
+            PecaInsumo? peca = null)
     {
         var cliente = new Cliente("João Silva", new Documento("52998224725"));
         var proprietarioId = veiculoDeOutroCliente ? Guid.NewGuid() : cliente.Id;
-        var veiculo = new Veiculo(proprietarioId, new Placa("ABC1234"), "Ford", "Ka", 2019);
+        var veiculo = new Veiculo(
+            proprietarioId, new Placa("ABC1234"), "Ford", "Ka", 2019);
 
-        var clienteRepository = new FakeClienteRepository(incluirCliente ? cliente : null);
-        var veiculoRepository = new FakeVeiculoRepository(incluirVeiculo ? veiculo : null);
-        var ordemServicoRepository = new FakeOrdemServicoRepository();
+        var ordens = new FakeOrdemServicoRepository();
+        var servicos = new FakeServicoRepository();
+        var pecas = new FakePecaInsumoRepository();
 
-        var service = new OrdemServicoApplicationService(
-            ordemServicoRepository, clienteRepository, veiculoRepository,
-            servicos ?? new FakeServicoRepository(), pecas ?? new FakePecaInsumoRepository());
+        if (servico is not null)
+            servicos.Servicos.Add(servico);
 
-        return (service, ordemServicoRepository, cliente, veiculo);
+        if (peca is not null)
+            pecas.Pecas.Add(peca);
+
+        var abrir = new AbrirOrdemServicoUseCase(
+            ordens,
+            new FakeClienteRepository(incluirCliente ? cliente : null),
+            new FakeVeiculoRepository(incluirVeiculo ? veiculo : null),
+            servicos,
+            pecas);
+
+        return (abrir, ordens, cliente, veiculo);
     }
 
 

@@ -11,6 +11,7 @@ namespace Oficina.Api.Controllers;
 [Route("api/ordens-servico")]
 public sealed class OrdensServicoController(
     OrdemServicoApplicationService service,
+    AbrirOrdemServicoUseCase abrirOrdemServico,
     AprovarOrcamentoUseCase aprovarOrcamento,
     FinalizarOrdemServicoUseCase finalizarOrdemServico) : ControllerBase
 {
@@ -52,10 +53,30 @@ public sealed class OrdensServicoController(
     [FromBody] CriarOrdemServicoRequest request,
     CancellationToken ct)
     {
-        var id = await service.CreateAsync(request.ClienteId, request.VeiculoId, ct);
+        if (request.Servicos.Any(item => item is null) ||
+            request.Pecas.Any(item => item is null))
+        {
+            return BadRequest("Os itens de serviços e peças devem ser informados.");
+        }
+
+        var servicos = request.Servicos
+            .Select(item => new ServicoSolicitado(item.ServicoId, item.Quantidade))
+            .ToList();
+
+        var pecaIds = request.Pecas
+            .Select(item => item.PecaId)
+            .ToList();
+
+        var id = await abrirOrdemServico.ExecuteAsync(
+            request.ClienteId,
+            request.VeiculoId,
+            servicos,
+            pecaIds,
+            ct);
 
         return CreatedAtRoute("GetOrdemServicoById", new { id }, new { id });
     }
+
 
     [HttpPost("{id:guid}/diagnostico/iniciar")]
     [Authorize(Policy = "AdminOnly")]

@@ -8,39 +8,13 @@ namespace Oficina.Application.Services;
 
 public class OrdemServicoApplicationService(
     IOrdemServicoRepository ordemServicoRepository,
-    IClienteRepository clienteRepository,
-    IVeiculoRepository veiculoRepository,
     IServicoRepository servicoRepository,
     IPecaInsumoRepository pecaInsumoRepository)
 {
     private readonly IOrdemServicoRepository _ordemServicoRepository = ordemServicoRepository ?? throw new ArgumentNullException(nameof(ordemServicoRepository));
-    private readonly IClienteRepository _clienteRepository = clienteRepository ?? throw new ArgumentNullException(nameof(clienteRepository));
-    private readonly IVeiculoRepository _veiculoRepository = veiculoRepository ?? throw new ArgumentNullException(nameof(veiculoRepository));
     private readonly IServicoRepository _servicoRepository = servicoRepository ?? throw new ArgumentNullException(nameof(servicoRepository));
     private readonly IPecaInsumoRepository _pecaInsumoRepository = pecaInsumoRepository ?? throw new ArgumentNullException(nameof(pecaInsumoRepository));
 
-
-    public async Task<Guid> CreateAsync(Guid clienteId, Guid veiculoId, CancellationToken cancellationToken = default)
-    {
-        var ordemServico = new OrdemServico(clienteId, veiculoId);
-
-        var cliente = await _clienteRepository.GetByIdAsync(clienteId, cancellationToken);
-
-        if (cliente is null)
-            throw new KeyNotFoundException("O cliente informado não foi encontrado.");
-
-        var veiculo = await _veiculoRepository.GetByIdAsync(veiculoId, cancellationToken);
-
-        if (veiculo is null)
-            throw new KeyNotFoundException("O veículo informado não foi encontrado.");
-
-        if (veiculo.ClienteId != cliente.Id)
-            throw new InvalidOperationException("O veículo não pertence ao cliente informado.");
-
-        await _ordemServicoRepository.CreateAsync(ordemServico, cancellationToken);
-
-        return ordemServico.Id;
-    }
 
     public async Task<OrdemServicoDto?> GetByIdAsync(Guid ordemServicoId, CancellationToken cancellationToken = default)
     {
